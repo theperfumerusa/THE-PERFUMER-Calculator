@@ -241,7 +241,37 @@
         /* PDF export: drop fixed decor and blur so the canvas renders cleanly */
         .pdf-mode .rose { display: none; }
         .pdf-mode .silk-card { -webkit-backdrop-filter: none; backdrop-filter: none; }
-    </style>
+    
+        /* Formula grid: stable column widths, legible numeric fields, and safe small-screen scrolling. */
+        .ingredient-table-scroll { width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+        .ingredient-grid {
+            display: grid;
+            grid-template-columns: minmax(170px, 2.45fr) minmax(82px, 1fr) minmax(76px, .9fr) minmax(112px, 1.35fr) minmax(105px, 1.25fr) 30px;
+            gap: 8px;
+            min-width: 650px;
+            width: 100%;
+        }
+        .ingredient-grid input, .ingredient-grid select { min-width: 0; width: 100%; box-sizing: border-box; }
+        .ingredient-grid-header { align-items: end; }
+        @media (min-width: 640px) and (max-width: 900px) {
+            .ingredient-grid { grid-template-columns: minmax(145px, 2.1fr) minmax(76px, .95fr) minmax(68px, .82fr) minmax(104px, 1.25fr) minmax(94px, 1.1fr) 28px; gap: 6px; }
+        }
+        @media (max-width: 639px) {
+            .ingredient-grid { min-width: 650px; }
+            .ingredient-grid input, .ingredient-grid select { font-size: 11px; padding-left: 6px; padding-right: 6px; }
+        }
+
+        /* Olfactory portrait: more comfortable reading size and spacing. */
+        #master-olfactory-story { font-size: 14px; line-height: 1.8; }
+        #master-olfactory-story p, #master-olfactory-story li { font-size: 14px; line-height: 1.8; }
+        #master-olfactory-story .olfactory-detail { font-size: 13px; line-height: 1.75; }
+        #master-olfactory-story .olfactory-detail strong { color: #805E12; }
+        html.night #master-olfactory-story .olfactory-detail strong { color: #E8C778; }
+        @media (min-width: 768px) {
+            #master-olfactory-story { font-size: 15px; line-height: 1.85; }
+            #master-olfactory-story p, #master-olfactory-story li { font-size: 15px; }
+        }
+</style>
 </head>
 <body class="min-h-screen pb-16">
     <div class="rose rose-tl" aria-hidden="true"></div><div class="rose rose-tr" aria-hidden="true"></div><div class="rose rose-bl" aria-hidden="true"></div><div class="rose rose-br" aria-hidden="true"></div>
@@ -298,13 +328,15 @@
                 <datalist id="ingredients-list"></datalist>
 
                 <!-- Table Header -->
-                <div class="hidden sm:grid grid-cols-12 gap-2 text-[11px] uppercase font-semibold text-gold-300 px-2 py-1 mb-2">
-                    <div id="ui-th-ingredient" class="col-span-3">Ингредиент / Молекула</div>
-                    <div id="ui-th-weight" class="col-span-2 text-center">Вес (г)</div>
-                    <div id="ui-th-parts" class="col-span-2 text-center">Части</div>
-                    <div id="ui-th-conc" class="col-span-1 text-center">Конц. %</div>
-                    <div id="ui-th-note" class="col-span-3 text-center">Нота / Маркер</div>
-                    <div class="col-span-1"></div>
+                <div class="ingredient-table-scroll mb-2">
+                    <div class="ingredient-grid ingredient-grid-header text-[10px] sm:text-[11px] uppercase font-semibold text-gold-300 px-2 py-1">
+                        <div id="ui-th-ingredient">Ингредиент / Молекула</div>
+                        <div id="ui-th-weight" class="text-center">Вес (г)</div>
+                        <div id="ui-th-parts" class="text-center">Части</div>
+                        <div id="ui-th-conc" class="text-center">Концентр. %</div>
+                        <div id="ui-th-note" class="text-center">Нота / Маркер</div>
+                        <div></div>
+                    </div>
                 </div>
 
                 <!-- Dynamic Rows Container -->
@@ -318,16 +350,25 @@
                     </div>
 <p class="text-[10px] text-stone-500 flex-1 min-w-[180px]" id="ui-parts-hint">Части задают долю от общей массы партии; изменение граммов пересчитывает части автоматически.</p>
                 </div>
-                <div id="ingredients-container" class="space-y-2.5 max-h-[480px] overflow-y-auto pr-1">
+                <div class="ingredient-table-scroll max-h-[480px] overflow-y-auto">
+                    <div id="ingredients-container" class="space-y-2.5 pr-1">
                     <!-- Dynamic ingredient rows here -->
+                    </div>
                 </div>
 
                 <!-- Bottom Toolbar -->
                 <div class="mt-4 pt-3 border-t border-gold-500/20 flex flex-wrap justify-between items-center gap-3">
-                    <button onclick="addIngredientRow()" class="gold-button px-4 py-2 rounded-lg text-xs sm:text-sm flex items-center space-x-2 shadow-lg">
-                        <i class="fa-solid fa-plus"></i>
-                        <span id="ui-btn-add">Добавить Ингредиент</span>
-                    </button>
+                    <div class="flex flex-wrap items-end gap-2">
+                        <button onclick="addIngredientRow()" class="gold-button px-4 py-2 rounded-lg text-xs sm:text-sm flex items-center space-x-2 shadow-lg">
+                            <i class="fa-solid fa-plus"></i>
+                            <span id="ui-btn-add">Добавить Ингредиент</span>
+                        </button>
+                        <div class="flex items-end gap-1.5 rounded-lg border border-gold-500/25 bg-white/45 p-1.5">
+                            <label for="target-concentrate-mass" class="block text-[9px] leading-tight text-stone-600 max-w-[105px]" id="ui-target-concentrate-label">Масса чистого концентрата, г</label>
+                            <input id="target-concentrate-mass" type="number" min="0.001" step="0.001" placeholder="Напр. 25" onchange="applyTargetConcentrateMass()" class="w-20 bg-white/90 border border-gold-500/30 rounded px-2 py-1.5 text-xs text-center text-gold-200 focus:outline-none focus:border-gold-400" onkeydown="if(event.key==='Enter'){applyTargetConcentrateMass();}">
+                            <button type="button" onclick="applyTargetConcentrateMass()" class="gold-button px-2.5 py-1.5 rounded text-[10px] font-semibold whitespace-nowrap" id="ui-target-concentrate-apply">Подогнать</button>
+                        </div>
+                    </div>
 
                     <div class="text-right">
                         <span id="ui-label-pure-mass" class="text-[11px] text-stone-600 block uppercase">Чистая масса душистого вещества:</span>
@@ -471,14 +512,14 @@
             <!-- Advanced Chemistry Olfactory Portrait Card -->
             <div class="silk-card rounded-2xl p-5 relative overflow-hidden">
                 <div class="flex items-center justify-between mb-3 border-b border-gold-500/20 pb-2">
-                    <h3 id="ui-title-portrait" class="font-cinzel font-bold text-md text-gold-200 flex items-center">
+                    <h3 id="ui-title-portrait" class="font-cinzel font-bold text-lg text-gold-200 flex items-center">
                         <i class="fa-solid fa-atom text-gold-400 mr-2"></i> Ольфакторный Портрет & Химия Формулы
                     </h3>
                     <span class="text-[10px] font-garamond italic text-gold-300/80">Molecular Impact Engine</span>
                 </div>
 
                 <!-- Dynamic Olfactory Portrait Container -->
-                <div id="master-olfactory-story" class="space-y-3 text-xs leading-relaxed text-stone-700">
+                <div id="master-olfactory-story" class="olfactory-story space-y-4 text-sm leading-7 text-stone-700">
                     <!-- Dynamic analysis text -->
                 </div>
 
@@ -633,6 +674,8 @@
                 thConc: "Концентр. %",
                 thNote: "Нота / Маркер",
                 btnAdd: "Добавить Ингредиент",
+                targetConcentrateLabel: "Масса чистого концентрата, г",
+                targetConcentrateApply: "Подогнать",
                 labelPureMass: "Чистая масса душистого вещества:",
                 titlePyramid: "Баланс Ольфакторной Пирамиды",
                 labelTop: "Верхние Ноты (Top Notes)",
@@ -711,6 +754,8 @@
                 thConc: "Conc. %",
                 thNote: "Note / Marker",
                 btnAdd: "Add Ingredient",
+                targetConcentrateLabel: "Pure concentrate mass, g",
+                targetConcentrateApply: "Scale",
                 labelPureMass: "Pure Fragrance Mass:",
                 titlePyramid: "Olfactory Pyramid Balance",
                 labelTop: "Top Notes",
@@ -1049,6 +1094,8 @@
             document.getElementById('ui-th-conc').innerText = t.thConc;
             document.getElementById('ui-th-note').innerText = t.thNote;
             document.getElementById('ui-btn-add').innerText = t.btnAdd;
+            document.getElementById('ui-target-concentrate-label').innerText = t.targetConcentrateLabel;
+            document.getElementById('ui-target-concentrate-apply').innerText = t.targetConcentrateApply;
             document.getElementById('ui-label-pure-mass').innerText = t.labelPureMass;
             document.getElementById('ui-title-pyramid').innerHTML = `<i class="fa-solid fa-layer-group text-gold-400 mr-2"></i> ${t.titlePyramid}`;
             document.getElementById('ui-label-top').innerHTML = `<i class="fa-solid fa-cloud-sun text-amber-500 mr-1"></i> ${t.labelTop}`;
@@ -1160,26 +1207,26 @@
             const t = I18N[currentLang];
 
             const div = document.createElement('div');
-            div.className = 'grid grid-cols-1 sm:grid-cols-12 gap-2 bg-white/55 p-2.5 rounded-xl border border-gold-500/25 items-center hover:border-gold-500/50 transition';
+            div.className = 'ingredient-grid bg-white/55 p-2 rounded-xl border border-gold-500/25 items-center hover:border-gold-500/50 transition';
             div.id = rowId;
 
             div.innerHTML = `
-                <div class="sm:col-span-3">
+                <div class="min-w-0">
                     <input type="text" list="ingredients-list" value="${name}" oninput="updateRowMeta('${rowId}')" placeholder="${t.placeholderIngredient}" class="ingredient-name w-full bg-white/85 border border-gold-500/30 rounded px-2.5 py-1.5 text-xs text-gold-100 focus:outline-none focus:border-gold-400">
                 </div>
-                <div class="col-span-6 sm:col-span-2">
+                <div class="min-w-0">
                     <input type="number" step="0.001" min="0" value="${weight}" oninput="syncPartsFromWeights()" placeholder="0.000" class="ingredient-weight w-full bg-white/85 border border-gold-500/30 rounded px-2 py-1.5 text-xs text-center text-gold-200 focus:outline-none focus:border-gold-400">
                 </div>
-                <div class="col-span-6 sm:col-span-2">
+                <div class="min-w-0">
                     <input type="number" step="0.001" min="0" value="0" onchange="syncWeightsFromParts(this)" placeholder="0.000" class="ingredient-parts w-full bg-white/85 border border-gold-500/30 rounded px-2 py-1.5 text-xs text-center text-gold-200 focus:outline-none focus:border-gold-400">
                 </div>
-                <div class="col-span-6 sm:col-span-1">
+                <div class="min-w-0">
                     <div class="flex items-center space-x-1">
                         <input type="number" step="1" min="0.1" max="100" value="${concentration}" oninput="calculateAll()" class="ingredient-conc w-full bg-white/85 border border-gold-500/30 rounded px-2 py-1.5 text-xs text-center text-gold-200 focus:outline-none focus:border-gold-400">
                         <span class="text-[10px] text-stone-600">%</span>
                     </div>
                 </div>
-                <div class="sm:col-span-3">
+                <div class="min-w-0">
                     <select onchange="calculateAll()" class="ingredient-note w-full bg-white/85 border border-gold-500/30 rounded px-2 py-1.5 text-xs text-gold-300 focus:outline-none focus:border-gold-400">
                         <option value="Top" ${note === 'Top' ? 'selected' : ''}>${t.noteTop}</option>
                         <option value="Heart" ${note === 'Heart' ? 'selected' : ''}>${t.noteHeart}</option>
@@ -1369,6 +1416,43 @@
             updateAdvancedOlfactoryAnalysis(rows, topPct, heartPct, basePct, totalPureWeight, activeMarkersMap);
             calculateTop5Matches(activeMarkersMap, totalPureWeight);
             scheduleGeminiAutoAnalysis();
+        }
+
+        // Scale the formula to a user-entered ACTIVE concentrate mass.
+        // Stock dilution percentages stay unchanged; all solution masses scale proportionally.
+        function applyTargetConcentrateMass() {
+            const rows = [...document.querySelectorAll('#ingredients-container > div')];
+            const input = document.getElementById('target-concentrate-mass');
+            const target = Number(input?.value);
+            const ru = currentLang === 'ru';
+            if (!rows.length) {
+                showToast(ru ? 'Сначала добавьте ингредиенты в формулу' : 'Add ingredients to the formula first');
+                return;
+            }
+            if (!Number.isFinite(target) || target <= 0) {
+                showToast(ru ? 'Введите массу концентрата больше нуля' : 'Enter a concentrate mass greater than zero');
+                input?.focus();
+                return;
+            }
+            const currentActive = rows.reduce((sum, row) => {
+                const gross = Math.max(0, Number(row.querySelector('.ingredient-weight')?.value || 0));
+                const dilution = Math.min(100, Math.max(0, Number(row.querySelector('.ingredient-conc')?.value || 0)));
+                return sum + gross * dilution / 100;
+            }, 0);
+            if (!(currentActive > 0)) {
+                showToast(ru ? 'В текущей формуле нет активной массы для масштабирования' : 'The current formula has no active material to scale');
+                return;
+            }
+            const factor = target / currentActive;
+            rows.forEach(row => {
+                const field = row.querySelector('.ingredient-weight');
+                const grams = Math.max(0, Number(field.value || 0));
+                field.value = (grams * factor).toFixed(3);
+            });
+            syncPartsFromWeights();
+            showToast(ru
+                ? `Формула пересчитана на ${target.toFixed(3)} г чистого концентрата. Пропорции и разведения сохранены.`
+                : `Formula scaled to ${target.toFixed(3)} g active concentrate. Ratios and dilutions preserved.`);
         }
 
         // Scale the complete formula while preserving ingredient ratios and stock dilutions.
@@ -1639,6 +1723,46 @@
                 const keys = matched?.markers || inferMarkersFromName(name);
                 return {name,pure,dilution,keys,note:row.querySelector('.ingredient-note').value};
             }).filter(x => x.name && x.pure > 0);
+
+            // Explain how each material contributes to the scent's progression.
+            // This is a formula-based interpretation; actual perception must be tested.
+            const layerLabel = note => {
+                const n = String(note || '').toLowerCase();
+                if (/top|верх|head|opening/.test(n)) return currentLang === 'ru' ? 'Верхние ноты' : 'Top notes';
+                if (/heart|middle|серд|сред/.test(n)) return currentLang === 'ru' ? 'Ноты сердца' : 'Heart notes';
+                if (/base|баз|dry.?down/.test(n)) return currentLang === 'ru' ? 'База' : 'Base';
+                return currentLang === 'ru' ? 'Позиция не указана' : 'Position not specified';
+            };
+            const ingredientFlow = ingredientRows
+                .slice()
+                .sort((a,b) => b.pure-a.pure)
+                .map(item => {
+                    const share = item.pure / totalPure * 100;
+                    const meta = item.keys.map(k => INGREDIENT_GUIDANCE[k]).find(Boolean);
+                    const role = meta ? meta[currentLang] : (currentLang === 'ru'
+                        ? 'Точный вклад зависит от разновидности сырья, чистоты, разведения и соседних материалов.'
+                        : 'The exact contribution depends on material grade, purity, dilution and neighboring materials.');
+                    const position = layerLabel(item.note);
+                    const shareMeaning = share >= 20
+                        ? (currentLang === 'ru' ? 'заметный структурный вклад: материал может задавать тон аккорду' : 'a substantial structural contribution that may shape the accord')
+                        : share >= 8
+                            ? (currentLang === 'ru' ? 'поддерживающий вклад: материал способен заметно окрашивать общий профиль' : 'a supporting contribution that can noticeably color the profile')
+                            : (currentLang === 'ru' ? 'нюансирующий вклад: материал скорее корректирует оттенок и переходы' : 'a nuance-level contribution, more likely to refine facets and transitions');
+                    return `<li class="olfactory-detail"><strong>${escapeHTML(item.name)}</strong> — ${share.toFixed(2)}% чистого концентрата · ${position}. ${shareMeaning}. ${escapeHTML(role)} ${item.dilution < 100 ? (currentLang === 'ru' ? `В формулу внесён ${item.dilution}% раствор; процент рассчитан по активному веществу.` : `Added as a ${item.dilution}% dilution; share is calculated from active material.` ) : ''}</li>`;
+                }).join('');
+            const flowHeading = currentLang === 'ru'
+                ? 'Как ингредиенты передают аромат в композиции'
+                : 'How the ingredients carry the scent through the composition';
+            const flowIntro = currentLang === 'ru'
+                ? 'Доля показывает количественный вклад чистого вещества, но не равна силе запаха: материал с низким порогом восприятия может звучать громче более высокой доли. Порядок раскрытия ниже — ориентир по указанной позиции в пирамиде, а не гарантированный хронометраж.'
+                : 'Share represents the amount of active material, not odor strength: a low-threshold material may smell louder at a smaller share. The progression below follows the assigned pyramid position; it is not a guaranteed timeline.';
+            const flowBlock = `<section class="olfactory-detail mt-3 pt-3 border-t border-gold-500/20">
+                <h4 class="font-cinzel font-bold text-sm text-gold-200 mb-1">${flowHeading}</h4>
+                <p class="text-stone-600 mb-2">${flowIntro}</p>
+                <ul class="list-disc list-inside space-y-2 text-stone-700">${ingredientFlow}</ul>
+            </section>`;
+            storyContainer.insertAdjacentHTML('beforeend', flowBlock);
+
             const tips = [];
             ingredientRows.forEach(item => {
                 const share = totalPure > 0 ? item.pure / totalPure * 100 : 0;
@@ -2418,8 +2542,20 @@
             button.disabled = true;
             showGeminiResult(currentLang === 'ru' ? 'Gemini анализирует именно текущую версию рецепта и пересчитывает сходства…' : 'Gemini is analyzing this exact formula version and recalculating matches…');
             const prompt = (currentLang === 'ru'
-                ? `Ты — ведущий парфюмер-разработчик и аналитик формул. Каждый запрос — НОВАЯ независимая формула. Игнорируй любые предыдущие ответы и не сохраняй прежний ТОП-5. Сначала заново ранжируй референсы строго по текущему составу и его количественным пропорциям. Если пользователь изменил ингредиенты или дозировки, результаты обязаны измениться, когда изменился профиль. Не удерживай аромат из прошлого анализа только потому, что он был выбран ранее. Проведи глубокий анализ именно переданной рецептуры с учетом массы каждого раствора, процента активного вещества, фактической чистой массы, позиции в пирамиде и распознанных маркеров. Не делай вид, что это GC-MS: названия ингредиентов могут быть неоднозначными, а эвристические маркеры неполны. Если маркер не распознан, анализируй название и контекст, но помечай неопределенность.\n\nЗАДАЧА 1 — WEB DNA MATCH: обязательно используй встроенный Google Search для поиска реальных мировых ароматов по текущему рецепту. Сначала проанализируй доминирующие аккорды и количественный молекулярный скелет, затем ищи в интернете ароматы с подтверждаемыми описаниями нот/аккордов (официальные страницы брендов, Fragrantica, Basenotes, Parfumo и авторитетные парфюмерные источники). Сопоставляй найденные ароматы с рецептом по нескольким независимым признакам: пропорции и доминирующие материалы, аккорды, семейство, верх/сердце/база, диффузия и общий характер. Локальная reference_fragrance_database — только дополнительная подсказка, НЕ ограничивайся ею и НЕ выбирай аромат только потому, что он в ней есть. Не выбирай аромат по одному ингредиенту или одной ноте. Включай в top5 только реально найденные и обоснованные совпадения. КРИТИЧЕСКОЕ ПРАВИЛО: если нет убедительного сходства, верни пустой массив top5: []. Если сходство слабое или подтверждается только общей нотой/семейством, НЕ выводи этот аромат вообще. Минимальный порог similarity_score для показа — 50/100; не подгоняй оценки под заполнение пяти карточек. Максимум пять, можно 1–4, а можно ни одного. Не выдумывай ароматы, ноты, бренды, ссылки и источники. Не выдумывай скрытую формулу бренда; описывай только сходство ольфакторной ДНК/архитектуры. similarity_score — экспертная оценка, НЕ лабораторная вероятность. Для каждого совпадения укажи короткое доказательство из веб-описаний в rationale. Используй только ароматы, существование и профиль которых удалось проверить поиском.\n\nЗАДАЧА 2 — ПРОФЕССИОНАЛЬНЫЕ СОВЕТЫ ПО КАЖДОМУ ИНГРЕДИЕНТУ И СОЧЕТАНИЯМ. Для КАЖДОЙ строки текущей формулы создай отдельную рекомендацию, не пропускай ни одного ингредиента. Рассчитай долю чистого вещества: масса раствора × процент разведения / 100; затем доля = активная масса / сумма всех активных ароматических масс × 100. Укажи название, долю в чистом концентрате, массу раствора, процент разведения и активную массу. Не путай долю концентрата с долей готового парфюма. Выполни отдельный веб-поиск по каждому ингредиенту в профессиональных источниках: The Good Scents Company, документация производителей/поставщиков (IFF, Givaudan, Firmenich/dsm-firmenich, Symrise, Robertet, Perfumer's Apprentice, Pell Wall), профессиональные учебные источники и патенты при необходимости. Для каждого материала опиши источник-подтверждённый запах/эффект в смеси, интенсивность и летучесть только при наличии подтверждения, рабочие дозировки с контекстом, полезные сочетания и возможные конфликты. Добавь массив sources с точными заголовками и URL реально найденных страниц. Не выдумывай источники, ссылки, дозировки или свойства. Если профессиональный источник не найден, прямо скажи об этом и запроси точное торговое название/CAS.\n\nДля каждого материала выбери практическое действие: «УМЕНЬШИТЬ» — только если есть основание подозревать доминирование/маскирование, предложи пробу с уменьшением текущей дозы на 10–20%; «УВЕЛИЧИТЬ» — только если целевая нота действительно недостроена, предложи тестовый прирост 10–20%; иначе «ОСТАВИТЬ / ПРОВЕРИТЬ». Процент сам по себе не доказывает передозировку или нехватку. Объясни ожидаемый эффект и какие соседние ноты могут проявиться или ослабнуть. Добавь минимум 1–3 отдельных совета по сочетаниям, переходу верх/сердце/база, маскированию и связующим аккордам. Корректировки указывай в процентах чистого концентрата и/или относительно текущей дозы. IFRA используй только для безопасности и ограничений, не для оценки обонятельного баланса; не утверждай соответствие без точного сырья, категории продукта и актуального стандарта.\n\nВерни ТОЛЬКО валидный JSON без Markdown по схеме: {"top5":[{"brand":"...","title":"...","family":"...","similarity_score":0,"shared_dna":"...","differences":"...","rationale":"...","confidence":"высокая/средняя/низкая"}],"advice":[{"type":"warning|info|success","title":"...","description":"...","sources":[{"title":"...","url":"https://..."}]}],"skeleton_analysis":{"strengths":["..."],"weaknesses":["..."],"adjustments":["..."]}}. Массив advice должен содержать отдельный объект для каждого ингредиента плюс 1–3 рекомендации по сочетаниям. Не ограничивайся первыми восемью.\n\nДАННЫЕ ФОРМУЛЫ И РЕФЕРЕНСОВ:\n`
-                : `You are a senior perfumer and fragrance-formula analyst. Every request is a NEW independent formula. Ignore all previous answers and do not preserve the previous TOP-5. Re-rank references from scratch using only the current formula and its quantitative proportions. If ingredients or dosages changed, update the matches whenever the profile changes. Never keep a previous perfume merely because it appeared in the prior analysis. Analyze this exact formula using each ingredient's solution mass, active-material percentage, pure active mass, pyramid position and recognized markers. Do not pretend this is GC-MS: ingredient names can be ambiguous and heuristic marker mapping is incomplete. Analyze unrecognized names contextually but flag uncertainty.\n\nTASK 1 — WEB DNA MATCH: you MUST use the built-in Google Search tool to research real-world fragrances for the current formula. First analyze the dominant accords and quantitative molecular skeleton, then search the web for fragrances with verifiable note/accord descriptions (official brand pages, Fragrantica, Basenotes, Parfumo, and reputable fragrance sources). Compare candidates using several independent dimensions: proportions and dominant materials, accords, family, top/heart/base, diffusion, and overall character. The local reference_fragrance_database is only a supplementary hint; do NOT limit the search to it and do NOT select a perfume merely because it is listed there. Never match on one ingredient or one note alone. Include only real, web-verified and well-supported matches. CRITICAL: if no convincing resemblance exists, return an empty top5 array: []. If resemblance is weak or supported only by a shared note/family, OMIT that perfume entirely. Minimum similarity_score for display is 50/100; do not invent scores just to fill five cards. Return up to five, possibly 1–4, or none. Never invent perfumes, notes, brands, URLs, or sources. Never invent a brand's secret formula; describe only olfactive-DNA/architecture similarities. similarity_score is an expert estimate, NOT a laboratory probability. Include concise web-based evidence in rationale. Use only perfumes whose existence and profile were verified by search.\n\nTASK 2 — PROFESSIONAL INGREDIENT-BY-INGREDIENT ADVICE AND PAIRINGS. Create a separate advice object for EVERY ingredient row; omit none. Calculate active mass as solution mass × material dilution percent / 100, then active share = active mass / total active aromatic mass × 100. Include name, active-concentrate share, solution mass, dilution percent and active mass. Do not confuse concentrate share with finished-perfume share. Research EACH ingredient individually in professional sources: The Good Scents Company; manufacturer/supplier documentation (IFF, Givaudan, Firmenich/dsm-firmenich, Symrise, Robertet, Perfumer's Apprentice, Pell Wall); professional training references/patents when useful. Describe source-supported odor/effect in blends, intensity/volatility only when supported, typical working levels with context, useful pairings and conflicts. Add a sources array with exact titles and URLs actually found. Never invent sources, links, dosages or properties. If no professional source is found, say so and request exact trade name/CAS.\n\nFor each material choose an action: REDUCE only with evidence of dominance/masking and suggest a trial 10–20% reduction from current dose; INCREASE only if the target note is underbuilt and suggest a 10–20% trial increase; otherwise KEEP/TEST. Percentage alone does not prove overdose or shortage. Explain the expected effect and which neighboring notes may emerge or weaken. Add 1–3 separate pairing recommendations for interactions, top/heart/base transitions, masking and bridging accords. State adjustments as percentage of pure concentrate and/or relative change from current dose. Use IFRA only for safety/regulatory restrictions, not olfactive balance; do not claim compliance without exact material, product category and current standard.\n\nReturn ONLY valid JSON without Markdown using this schema: {"top5":[{"brand":"...","title":"...","family":"...","similarity_score":0,"shared_dna":"...","differences":"...","rationale":"...","confidence":"high/medium/low"}],"advice":[{"type":"warning|info|success","title":"...","description":"...","sources":[{"title":"...","url":"https://..."}]}],"skeleton_analysis":{"strengths":["..."],"weaknesses":["..."],"adjustments":["..."]}}. advice must contain one object per ingredient plus 1–3 pairing recommendations. Return all rows, not just the first eight.\n\nFORMULA AND REFERENCE DATA:\n`) + `\n\nCURRENT_FORMULA_FINGERPRINT: ${runFingerprint}\nTreat this fingerprint as a unique current-input version; do not reuse a result from another fingerprint.\n\n` + JSON.stringify(context, null, 2);
+                ? `Ты — ведущий парфюмер-разработчик и аналитик формул. Каждый запрос — НОВАЯ независимая формула. Игнорируй любые предыдущие ответы и не сохраняй прежний ТОП-5. Сначала заново ранжируй референсы строго по текущему составу и его количественным пропорциям. Если пользователь изменил ингредиенты или дозировки, результаты обязаны измениться, когда изменился профиль. Не удерживай аромат из прошлого анализа только потому, что он был выбран ранее. Проведи глубокий анализ именно переданной рецептуры с учетом массы каждого раствора, процента активного вещества, фактической чистой массы, позиции в пирамиде и распознанных маркеров. Не делай вид, что это GC-MS: названия ингредиентов могут быть неоднозначными, а эвристические маркеры неполны. Если маркер не распознан, анализируй название и контекст, но помечай неопределенность.\n\nЗАДАЧА 1 — WEB DNA MATCH: обязательно используй встроенный Google Search для поиска реальных мировых ароматов по текущему рецепту. Сначала проанализируй доминирующие аккорды и количественный молекулярный скелет, затем ищи в интернете ароматы с подтверждаемыми описаниями нот/аккордов (официальные страницы брендов, Fragrantica, Basenotes, Parfumo и авторитетные парфюмерные источники). Сопоставляй найденные ароматы с рецептом по нескольким независимым признакам: пропорции и доминирующие материалы, аккорды, семейство, верх/сердце/база, диффузия и общий характер. Локальная reference_fragrance_database — только дополнительная подсказка, НЕ ограничивайся ею и НЕ выбирай аромат только потому, что он в ней есть. Не выбирай аромат по одному ингредиенту или одной ноте. Включай в top5 только реально найденные и обоснованные совпадения. КРИТИЧЕСКОЕ ПРАВИЛО: если нет убедительного сходства, верни пустой массив top5: []. Если сходство слабое или подтверждается только общей нотой/семейством, НЕ выводи этот аромат вообще. Минимальный порог similarity_score для показа — 50/100; не подгоняй оценки под заполнение пяти карточек. Максимум пять, можно 1–4, а можно ни одного. Не выдумывай ароматы, ноты, бренды, ссылки и источники. Не выдумывай скрытую формулу бренда; описывай только сходство ольфакторной ДНК/архитектуры. similarity_score — экспертная оценка, НЕ лабораторная вероятность. Для каждого совпадения укажи короткое доказательство из веб-описаний в rationale. Используй только ароматы, существование и профиль которых удалось проверить поиском.\n\nЗАДАЧА 2 — ПРОФЕССИОНАЛЬНЫЕ СОВЕТЫ ПО КАЖДОМУ ИНГРЕДИЕНТУ И СОЧЕТАНИЯМ. Для КАЖДОЙ строки текущей формулы создай отдельную рекомендацию, не пропускай ни одного ингредиента. Рассчитай долю чистого вещества: масса раствора × процент разведения / 100; затем доля = активная масса / сумма всех активных ароматических масс × 100. Укажи название, долю в чистом концентрате, массу раствора, процент разведения и активную массу. Не путай долю концентрата с долей готового парфюма. Выполни отдельный веб-поиск по каждому ингредиенту в профессиональных источниках: The Good Scents Company, документация производителей/поставщиков (IFF, Givaudan, Firmenich/dsm-firmenich, Symrise, Robertet, Perfumer's Apprentice, Pell Wall), профессиональные учебные источники и патенты при необходимости. Для каждого материала опиши источник-подтверждённый запах/эффект в смеси, интенсивность и летучесть только при наличии подтверждения, рабочие дозировки с контекстом, полезные сочетания и возможные конфликты. Добавь массив sources с точными заголовками и URL реально найденных страниц. Не выдумывай источники, ссылки, дозировки или свойства. Если профессиональный источник не найден, прямо скажи об этом и запроси точное торговое название/CAS.\n\nДля каждого материала выбери практическое действие: «УМЕНЬШИТЬ» — только если есть основание подозревать доминирование/маскирование, предложи пробу с уменьшением текущей дозы на 10–20%; «УВЕЛИЧИТЬ» — только если целевая нота действительно недостроена, предложи тестовый прирост 10–20%; иначе «ОСТАВИТЬ / ПРОВЕРИТЬ». Процент сам по себе не доказывает передозировку или нехватку. Объясни ожидаемый эффект и какие соседние ноты могут проявиться или ослабнуть. Добавь минимум 1–3 отдельных совета по сочетаниям, переходу верх/сердце/база, маскированию и связующим аккордам. Корректировки указывай в процентах чистого концентрата и/или относительно текущей дозы. IFRA используй только для безопасности и ограничений, не для оценки обонятельного баланса; не утверждай соответствие без точного сырья, категории продукта и актуального стандарта.\n\nДОПОЛНИТЕЛЬНЫЙ ПРОФЕССИОНАЛЬНЫЙ АУДИТ КАЧЕСТВА ФОРМУЛЫ:
+Оцени не абстрактно «больше базы = лучше», а реальную архитектуру и баланс. Проверь доли чистых активных материалов, а не массы растворов. Выявляй чрезмерную базовую нагрузку, если она подавляет верх и сердце, делает старт глухим, тяжёлым, плоским или затянутым; при этом не считай сам по себе высокий процент базы ошибкой — смолистые, древесные и мускусные материалы имеют разную силу и назначение. Проверь, достаточно ли связующих материалов между верхом, сердцем и базой, не проваливается ли сердце, не конфликтуют ли яркие цитрусовые/зелёные/озоновые ноты с тяжёлой сладкой, животной, дымной или земляной базой.
+Отдельно оцени СТОЙКОСТЬ, ДИФФУЗИЮ и ЛЮКСОВОЕ ВОСПРИЯТИЕ как разные свойства. Для стойкости ищи подходящие по запаху и дозировке фиксирующие/низколетучие материалы, но не советуй бездумно наращивать всю базу. Для диффузии оцени радиирующие/объёмные материалы и баланс между ними и плотными компонентами; слишком много тяжёлой базы может снизить ощущение воздушности. Для «люксовости» оцени чистоту аккордов, качество переходов, отсутствие резких швов, грубой сладости, грязных/мутных наложений и чрезмерной дозировки мощных материалов. Для каждого предложения укажи ожидаемый эффект, возможный побочный эффект и осторожную тестовую корректировку.
+Обязательно проверяй материалы с высокой ударной силой и риском доминирования: пачули, изобутилхинолин, сафранал/шафрановые материалы, коричные материалы, альдегиды, мощные амбровые древесные молекулы, животные/дымные материалы, этилмальтол и другие сладкие усилители. Не называй их передозированными только по названию или проценту: объясни риск маскирования и предложи сравнительные модификации, меняя по одному фактору за раз. Проверь не только пары, но и тройные сочетания, если это следует из состава; различай истинный химический конфликт и просто конкуренцию/маскирование запахов.
+IFRA: сначала определи назначение готового продукта и соответствующую категорию IFRA; если категория неизвестна, задай уточнение или обозначь, что проверка предварительная. Ищи актуальные документы IFRA и ограничения для точного материала (CAS/спецификация, форма натурального экстракта или синтетики, чистота), проверяй ограничение в готовом продукте с учётом фактической доли сырья и разведения. Не переноси лимит концентрата напрямую на готовый продукт. Если точного соответствия сырья/категории/документа нет — напиши «не проверено», не придумывай лимит и не обещай соответствие. Укажи, какие данные нужны для полноценной проверки.
+В конце дай сводный вердикт по формуле: сильные стороны, главные дисбалансы, 3–5 приоритетных тестовых правок и ожидаемый результат. Никаких обещаний «идеального» аромата: сформулируй проверяемый путь к более сбалансированной версии через контрольные пробы, выдержку и оценку на блоттере/коже.
+Верни ТОЛЬКО валидный JSON без Markdown по схеме: {"top5":[{"brand":"...","title":"...","family":"...","similarity_score":0,"shared_dna":"...","differences":"...","rationale":"...","confidence":"высокая/средняя/низкая"}],"advice":[{"type":"warning|info|success","title":"...","description":"...","sources":[{"title":"...","url":"https://..."}]}],"skeleton_analysis":{"strengths":["..."],"weaknesses":["..."],"adjustments":["..."]}}. Массив advice должен содержать отдельный объект для каждого ингредиента плюс 1–3 рекомендации по сочетаниям. Не ограничивайся первыми восемью.\n\nДАННЫЕ ФОРМУЛЫ И РЕФЕРЕНСОВ:\n`
+                : `You are a senior perfumer and fragrance-formula analyst. Every request is a NEW independent formula. Ignore all previous answers and do not preserve the previous TOP-5. Re-rank references from scratch using only the current formula and its quantitative proportions. If ingredients or dosages changed, update the matches whenever the profile changes. Never keep a previous perfume merely because it appeared in the prior analysis. Analyze this exact formula using each ingredient's solution mass, active-material percentage, pure active mass, pyramid position and recognized markers. Do not pretend this is GC-MS: ingredient names can be ambiguous and heuristic marker mapping is incomplete. Analyze unrecognized names contextually but flag uncertainty.\n\nTASK 1 — WEB DNA MATCH: you MUST use the built-in Google Search tool to research real-world fragrances for the current formula. First analyze the dominant accords and quantitative molecular skeleton, then search the web for fragrances with verifiable note/accord descriptions (official brand pages, Fragrantica, Basenotes, Parfumo, and reputable fragrance sources). Compare candidates using several independent dimensions: proportions and dominant materials, accords, family, top/heart/base, diffusion, and overall character. The local reference_fragrance_database is only a supplementary hint; do NOT limit the search to it and do NOT select a perfume merely because it is listed there. Never match on one ingredient or one note alone. Include only real, web-verified and well-supported matches. CRITICAL: if no convincing resemblance exists, return an empty top5 array: []. If resemblance is weak or supported only by a shared note/family, OMIT that perfume entirely. Minimum similarity_score for display is 50/100; do not invent scores just to fill five cards. Return up to five, possibly 1–4, or none. Never invent perfumes, notes, brands, URLs, or sources. Never invent a brand's secret formula; describe only olfactive-DNA/architecture similarities. similarity_score is an expert estimate, NOT a laboratory probability. Include concise web-based evidence in rationale. Use only perfumes whose existence and profile were verified by search.\n\nTASK 2 — PROFESSIONAL INGREDIENT-BY-INGREDIENT ADVICE AND PAIRINGS. Create a separate advice object for EVERY ingredient row; omit none. Calculate active mass as solution mass × material dilution percent / 100, then active share = active mass / total active aromatic mass × 100. Include name, active-concentrate share, solution mass, dilution percent and active mass. Do not confuse concentrate share with finished-perfume share. Research EACH ingredient individually in professional sources: The Good Scents Company; manufacturer/supplier documentation (IFF, Givaudan, Firmenich/dsm-firmenich, Symrise, Robertet, Perfumer's Apprentice, Pell Wall); professional training references/patents when useful. Describe source-supported odor/effect in blends, intensity/volatility only when supported, typical working levels with context, useful pairings and conflicts. Add a sources array with exact titles and URLs actually found. Never invent sources, links, dosages or properties. If no professional source is found, say so and request exact trade name/CAS.\n\nFor each material choose an action: REDUCE only with evidence of dominance/masking and suggest a trial 10–20% reduction from current dose; INCREASE only if the target note is underbuilt and suggest a 10–20% trial increase; otherwise KEEP/TEST. Percentage alone does not prove overdose or shortage. Explain the expected effect and which neighboring notes may emerge or weaken. Add 1–3 separate pairing recommendations for interactions, top/heart/base transitions, masking and bridging accords. State adjustments as percentage of pure concentrate and/or relative change from current dose. Use IFRA only for safety/regulatory restrictions, not olfactive balance; do not claim compliance without exact material, product category and current standard.\n\nADDITIONAL PROFESSIONAL FORMULA QUALITY AUDIT:
+Do not assume “more base = better”; assess the actual architecture and balance using active-material shares, not gross solution weights. Detect excessive base load when it suppresses top and heart, makes the opening dull/heavy/flat, or creates a slow, opaque drydown. A high base percentage is not automatically wrong: resins, woods and musks differ greatly in odor power and function. Check whether bridges connect top, heart and base, whether the heart collapses, and whether bright citrus/green/ozonic notes compete with dense sweet, animalic, smoky or earthy materials.
+Assess LONGEVITY, DIFFUSION and LUXURY IMPRESSION as separate properties. For longevity, consider suitable low-volatility/fixative materials only when their odor and dosage fit; never recommend blindly increasing the whole base. For diffusion, assess radiating materials and their balance against dense components; an overloaded heavy base can reduce perceived airiness. For a luxury impression, assess accord cleanliness, smooth transitions, absence of harsh seams, crude sweetness, muddy overlaps and overdosed high-impact materials. Every suggested change must state expected benefit, possible trade-off and a cautious trial adjustment.
+Explicitly screen high-impact/dominance-prone materials such as patchouli, isobutyl quinoline, safranal/saffron materials, cinnamon materials, aldehydes, powerful woody ambers, animalic/smoky materials, ethyl maltol and other sweet boosters. Do not label any material overdosed from its name or percentage alone: explain the masking risk and propose controlled comparisons, changing one variable at a time. Assess relevant three-way interactions where supported by the formula; distinguish a true chemical incompatibility from olfactive competition or masking.
+IFRA: identify the intended finished-product use and matching IFRA category first; if unknown, ask or label the check preliminary. Search current IFRA documents and restrictions for the exact material (CAS/specification, natural extract vs synthetic form, purity), then evaluate the restriction in the finished product using the actual ingredient amount and dilution. Never apply a concentrate limit directly to the finished product. If exact material/category/document cannot be matched, state “not verified”; do not invent a limit or claim compliance. List the missing data needed for a proper check.
+Finish with a formula-level verdict: strengths, main imbalances, 3–5 priority trial adjustments and expected outcomes. Never promise a “perfect” fragrance; give a testable route toward better balance through controlled mods, maturation and blotter/skin evaluation.
+Return ONLY valid JSON without Markdown using this schema: {"top5":[{"brand":"...","title":"...","family":"...","similarity_score":0,"shared_dna":"...","differences":"...","rationale":"...","confidence":"high/medium/low"}],"advice":[{"type":"warning|info|success","title":"...","description":"...","sources":[{"title":"...","url":"https://..."}]}],"skeleton_analysis":{"strengths":["..."],"weaknesses":["..."],"adjustments":["..."]}}. advice must contain one object per ingredient plus 1–3 pairing recommendations. Return all rows, not just the first eight.\n\nFORMULA AND REFERENCE DATA:\n`) + `\n\nCURRENT_FORMULA_FINGERPRINT: ${runFingerprint}\nTreat this fingerprint as a unique current-input version; do not reuse a result from another fingerprint.\n\n` + JSON.stringify(context, null, 2);
             try {
                 if (!geminiAvailableModels.length) geminiAvailableModels = await fetchGeminiModels(key);
                 const selected = chooseGeminiModel(geminiAvailableModels);
