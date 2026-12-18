@@ -327,6 +327,14 @@
                         <span id="total-formula-gross" class="text-[10px] text-stone-600 block">(Брутто смесь растворов: 0.000 г)</span>
                     </div>
                 </div>
+
+                <div class="mt-3 flex flex-col sm:flex-row sm:items-center gap-2">
+                    <button id="ui-btn-autofit" onclick="autoFitFormulaToBottle()" class="gold-button w-full sm:w-auto px-5 py-2.5 rounded-lg text-xs sm:text-sm font-semibold shadow-lg flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>Подогнать рецепт под флакон</span>
+                    </button>
+                    <span id="ui-autofit-hint" class="text-[10px] text-stone-600">Сохранит пропорции ингредиентов и пересчитает их массу под объем и концентрацию ниже.</span>
+                </div>
             </div>
 
             <!-- Pyramid Ratio & Balance -->
@@ -604,6 +612,8 @@
                 subtitle: "Королевский ассистент парфюмера & Калькулятор формул",
                 titleFormula: "Парфюмерная Формула",
                 btnClear: "Очистить формулу",
+                btnAutoFit: "Подогнать рецепт под флакон",
+                autoFitHint: "Сохранит пропорции ингредиентов и пересчитает их массу под объем и концентрацию ниже.",
                 thIngredient: "Ингредиент / Молекула",
                 thWeight: "Вес (г)",
                 thConc: "Концентр. %",
@@ -677,6 +687,8 @@
                 subtitle: "Royal Formulation Assistant & Calculator",
                 titleFormula: "Perfume Formula",
                 btnClear: "Clear Formula",
+                btnAutoFit: "Scale formula to bottle",
+                autoFitHint: "Keeps ingredient ratios and recalculates their weights for the bottle size and concentration below.",
                 thIngredient: "Ingredient / Molecule",
                 thWeight: "Weight (g)",
                 thConc: "Conc. %",
@@ -1010,6 +1022,8 @@
             document.getElementById('ui-subtitle').innerText = t.subtitle;
             document.getElementById('ui-title-formula').innerText = t.titleFormula;
             document.getElementById('ui-btn-clear').innerText = t.btnClear;
+            document.querySelector('#ui-btn-autofit span').innerText = t.btnAutoFit;
+            document.getElementById('ui-autofit-hint').innerText = t.autoFitHint;
             document.getElementById('ui-th-ingredient').innerText = t.thIngredient;
             document.getElementById('ui-th-weight').innerText = t.thWeight;
             document.getElementById('ui-th-conc').innerText = t.thConc;
@@ -1059,7 +1073,12 @@
             
             const bottleSelect = document.getElementById('target-volume');
             const currentVol = bottleSelect.value || "50";
-            bottleSelect.innerHTML = t.botOptions.map(o => `<option value="${o.v}" ${o.v === currentVol ? 'selected' : ''}>${o.t}</option>`).join('');
+            bottleSelect.innerHTML = t.botOptions.map(o => `<option value="${o.v}" ${String(o.v) === String(currentVol) ? 'selected' : ''}>${o.t}</option>`).join('');
+            const customLabel = currentLang === 'ru'
+                ? 'Мой вариант — рассчитать массу по формуле'
+                : 'My option — calculate final mass from formula';
+            bottleSelect.insertAdjacentHTML('beforeend',
+                `<option value="formula" ${currentVol === 'formula' ? 'selected' : ''}>${customLabel}</option>`);
 
             const unitSelect = document.getElementById('unit-type');
             const currentUnit = unitSelect.value || "g";
@@ -1270,6 +1289,52 @@
             scheduleGeminiAutoAnalysis();
         }
 
+        // Scale the complete formula while preserving ingredient ratios and stock dilutions.
+        function autoFitFormulaToBottle() {
+            const rows = [...document.querySelectorAll('#ingredients-container > div')];
+            const volumeChoice = document.getElementById('target-volume').value;
+            const concentration = parseFloat(document.getElementById('concentration-type').value);
+            const volume = parseFloat(volumeChoice);
+            const ru = currentLang === 'ru';
+
+            if (!rows.length) {
+                showToast(ru ? 'Сначала добавьте ингредиенты в формулу' : 'Add ingredients to the formula first');
+                return;
+            }
+            if (volumeChoice === 'formula' || !Number.isFinite(volume) || volume <= 0) {
+                showToast(ru ? 'Выберите фиксированный объем флакона внизу' : 'Choose a fixed bottle volume below');
+                return;
+            }
+            if (!Number.isFinite(concentration) || concentration <= 0) {
+                showToast(ru ? 'Выберите корректную концентрацию' : 'Choose a valid concentration');
+                return;
+            }
+
+            let currentPureMass = 0;
+            rows.forEach(row => {
+                const weight = parseFloat(row.querySelector('.ingredient-weight').value) || 0;
+                const stockConcentration = parseFloat(row.querySelector('.ingredient-conc').value) || 100;
+                currentPureMass += weight * (stockConcentration / 100);
+            });
+            if (currentPureMass <= 0) {
+                showToast(ru ? 'В формуле нет компонентов с массой больше нуля' : 'The formula has no ingredients with a weight above zero');
+                return;
+            }
+
+            // Existing calculator treats ml and g as equivalent for batch sizing (1 ml ≈ 1 g).
+            const targetPureMass = volume * (concentration / 100);
+            const scale = targetPureMass / currentPureMass;
+            rows.forEach(row => {
+                const input = row.querySelector('.ingredient-weight');
+                const weight = parseFloat(input.value) || 0;
+                input.value = (weight * scale).toFixed(3);
+            });
+            calculateAll();
+            showToast(ru
+                ? `Рецепт подогнан: ${volume} ${document.getElementById('unit-type').value === 'g' ? 'г' : 'мл'}, концентрация ${concentration}%. Пропорции сохранены.`
+                : `Formula scaled to ${volume} ${document.getElementById('unit-type').value}, ${concentration}% concentration. Ratios preserved.`);
+        }
+
         // Calculate Dilution
         function calculateDilution(pureConcentrateMass, grossSolutionMass) {
             const t = I18N[currentLang];
@@ -1285,36 +1350,61 @@
                 });
             }
 
-            const bottleVolume = parseFloat(document.getElementById('target-volume').value);
+            const volumeChoice = document.getElementById('target-volume').value;
             const concPercent = parseFloat(document.getElementById('concentration-type').value);
             const unit = document.getElementById('unit-type').value;
+            const formulaBasedMode = volumeChoice === 'formula';
 
-            const targetPureAroma = bottleVolume * (concPercent / 100);
+            // In formula mode, calculate the finished batch from the actual pure
+            // aromatic mass. Solvents already present in diluted ingredients count
+            // toward the final mass and must not be added a second time.
+            const targetFinalMass = formulaBasedMode && concPercent > 0
+                ? pureConcentrateMass / (concPercent / 100)
+                : NaN;
+            const bottleVolume = formulaBasedMode ? targetFinalMass : parseFloat(volumeChoice);
+            const targetPureAroma = formulaBasedMode
+                ? pureConcentrateMass
+                : bottleVolume * (concPercent / 100);
             const effectiveConcentrate = grossSolutionMass > 0 ? pureConcentrateMass : targetPureAroma;
             const carriedSolvent = grossSolutionMass > 0 ? Math.max(0, grossSolutionMass - pureConcentrateMass) : 0;
-            const baseForAlcohol = grossSolutionMass > 0 ? Math.max(grossSolutionMass, targetPureAroma) : targetPureAroma;
-            const alcoholToAdd = Math.max(0, bottleVolume - baseForAlcohol);
+            const batchMassAlreadyMade = grossSolutionMass > 0 ? grossSolutionMass : targetPureAroma;
+            const alcoholDifference = bottleVolume - batchMassAlreadyMade;
+            const alcoholToAdd = Math.max(0, alcoholDifference);
+            const ballastToRemove = formulaBasedMode ? Math.max(0, -alcoholDifference) : 0;
 
             const pureAromaUnit = unit === 'g' ? (currentLang === 'ru' ? 'г' : 'g') : (currentLang === 'ru' ? 'мл' : 'ml');
             document.getElementById('needed-pure-aroma').innerText = `${effectiveConcentrate.toFixed(2)} ${pureAromaUnit}`;
-            document.getElementById('aroma-percent-note').innerText = grossSolutionMass > 0
-                ? t.aromaNote(((pureConcentrateMass / bottleVolume) * 100).toFixed(1), concPercent)
-                : (currentLang === 'ru' ? `Цель: ${targetPureAroma.toFixed(2)} ${pureAromaUnit} (${concPercent}%)` : `Target: ${targetPureAroma.toFixed(2)} ${pureAromaUnit} (${concPercent}%)`);
-            
+            document.getElementById('aroma-percent-note').innerText = formulaBasedMode
+                ? (currentLang === 'ru'
+                    ? `Целевая концентрация: ${concPercent}% · итоговая масса: ${bottleVolume.toFixed(2)} ${pureAromaUnit}`
+                    : `Target concentration: ${concPercent}% · final mass: ${bottleVolume.toFixed(2)} ${pureAromaUnit}`)
+                : (grossSolutionMass > 0
+                    ? t.aromaNote(((pureConcentrateMass / bottleVolume) * 100).toFixed(1), concPercent)
+                    : (currentLang === 'ru' ? `Цель: ${targetPureAroma.toFixed(2)} ${pureAromaUnit} (${concPercent}%)` : `Target: ${targetPureAroma.toFixed(2)} ${pureAromaUnit} (${concPercent}%)`));
+
             document.getElementById('carried-solvent').innerText = `${carriedSolvent.toFixed(2)} ${pureAromaUnit}`;
             document.getElementById('needed-alcohol').innerText = `${alcoholToAdd.toFixed(2)} ${pureAromaUnit}`;
+            document.getElementById('needed-alcohol-sub').innerText = formulaBasedMode
+                ? (currentLang === 'ru' ? `Итоговая масса партии: ${bottleVolume.toFixed(2)} ${pureAromaUnit}` : `Final batch mass: ${bottleVolume.toFixed(2)} ${pureAromaUnit}`)
+                : t.cardAlcoholSub;
 
             const overlimitBox = document.getElementById('overlimit-alert');
             const overlimitText = document.getElementById('overlimit-text');
             const totalFormulaPureText = document.getElementById('total-formula-pure');
             const pureMassWarningIcon = document.getElementById('pure-mass-warning-icon');
 
-            const isOverlimitGross = grossSolutionMass > bottleVolume;
-            const isOverlimitConc = pureConcentrateMass > targetPureAroma * 1.05 && concPercent !== 100;
+            const isOverlimitGross = !formulaBasedMode && grossSolutionMass > bottleVolume;
+            const isOverlimitConc = formulaBasedMode
+                ? ballastToRemove > 0.000001
+                : (pureConcentrateMass > targetPureAroma * 1.05 && concPercent !== 100);
 
             if (isOverlimitGross || isOverlimitConc) {
                 overlimitBox.classList.remove('hidden');
-                if (isOverlimitGross) {
+                if (formulaBasedMode && ballastToRemove > 0) {
+                    overlimitText.innerText = currentLang === 'ru'
+                        ? `Внимание: масса готовых растворов (${grossSolutionMass.toFixed(2)} ${pureAromaUnit}) уже превышает допустимую итоговую массу (${bottleVolume.toFixed(2)} ${pureAromaUnit}). Чтобы получить ${concPercent}%, необходимо удалить ${ballastToRemove.toFixed(2)} ${pureAromaUnit} балласта/растворителя. Спирт не добавлять.`
+                        : `Warning: existing solutions (${grossSolutionMass.toFixed(2)} ${pureAromaUnit}) exceed the target final mass (${bottleVolume.toFixed(2)} ${pureAromaUnit}). Remove ${ballastToRemove.toFixed(2)} ${pureAromaUnit} of carrier solvent/ballast to reach ${concPercent}%. Do not add alcohol.`;
+                } else if (isOverlimitGross) {
                     overlimitText.innerText = t.overlimitGross(grossSolutionMass.toFixed(2), bottleVolume, pureAromaUnit);
                 } else {
                     overlimitText.innerText = t.overlimitConc(((pureConcentrateMass / bottleVolume) * 100).toFixed(1), concPercent);
