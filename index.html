@@ -439,6 +439,12 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Dynamic, formula-based pyramid recommendations -->
+                <div id="pyramid-balance-advice" class="mt-4 rounded-xl border border-gold-500/25 bg-white/65 p-3" aria-live="polite">
+                    <div class="text-xs font-semibold text-gold-800">Рекомендация по балансу</div>
+                    <p class="mt-1 text-[11px] text-stone-600">Добавьте ингредиенты, чтобы получить оценку распределения верхних, средних и базовых нот.</p>
+                </div>
             </div>
 
             <!-- Final Product Calculator (Solvent Accounting) -->
@@ -1332,6 +1338,73 @@
             calculateAll();
         }
 
+        // Explain structural balance from active-material mass, without treating note share as a direct
+        // prediction of evaporation time, odor strength, longevity or sillage.
+        function updatePyramidBalanceAdvice(topPct, heartPct, basePct, totalPureWeight, standard) {
+            const box = document.getElementById('pyramid-balance-advice');
+            if (!box) return;
+            const ru = currentLang === 'ru';
+            if (!(totalPureWeight > 0)) {
+                box.innerHTML = `<div class="text-xs font-semibold text-gold-800">${ru ? 'Рекомендация по балансу' : 'Balance recommendation'}</div><p class="mt-1 text-[11px] text-stone-600">${ru ? 'Добавьте ингредиенты, чтобы получить оценку распределения верхних, средних и базовых нот.' : 'Add ingredients to assess the distribution of top, heart and base notes.'}</p>`;
+                return;
+            }
+
+            const layers = [
+                { key:'top', pct:topPct, range:standard.top, ru:'Верхние ноты', en:'Top notes' },
+                { key:'heart', pct:heartPct, range:standard.heart, ru:'Ноты сердца', en:'Heart notes' },
+                { key:'base', pct:basePct, range:standard.base, ru:'Базовые ноты', en:'Base notes' }
+            ];
+            const findings = [];
+            layers.forEach(layer => {
+                const name = ru ? layer.ru : layer.en;
+                const [lo, hi] = layer.range;
+                if (lo === 0 && hi === 100) return;
+                if (layer.pct < lo) {
+                    const gap = (lo - layer.pct).toFixed(1);
+                    let desc;
+                    if (layer.key === 'top') desc = ru
+                        ? `Доля ниже ориентира на ${gap} п.п. Старт может оказаться менее выразительным или быстрее уступить сердцу. Проверьте, достаточно ли свежего/цитрусового/зелёного открытия для задуманного профиля; не добавляйте верх автоматически — учитывайте реальную летучесть и силу конкретных материалов.`
+                        : `Below the guide by ${gap} percentage points. The opening may feel less pronounced or give way to the heart sooner. Check whether the intended profile needs more fresh, citrus or green lift; do not add top notes automatically—consider each material's actual volatility and odor strength.`;
+                    else if (layer.key === 'heart') desc = ru
+                        ? `Доля ниже ориентира на ${gap} п.п. Между стартом и сухим остатком может ощущаться провал или недостаточно цельный переход. Проверьте, хватает ли телесности и связующих материалов, соответствующих стилю аромата.`
+                        : `Below the guide by ${gap} percentage points. The transition from the opening to the drydown may feel hollow or disconnected. Check whether the formula has enough body and bridging materials for its intended style.`;
+                    else desc = ru
+                        ? `Доля ниже ориентира на ${gap} п.п. Сухой остаток может быть менее выраженным, а стойкость — ограниченной, если в формуле действительно мало подходящих низколетучих материалов. Но сама доля базы не гарантирует стойкость: важны конкретные вещества, дозировки и их взаимодействие.`
+                        : `Below the guide by ${gap} percentage points. The drydown may be less pronounced and longevity may be limited if the formula lacks suitable low-volatility materials. Base share alone does not guarantee longevity; the actual materials, doses and interactions matter.`;
+                    findings.push({level:'info', title:ru ? `${name}: доля ниже ориентира` : `${name}: below guide`, desc});
+                } else if (layer.pct > hi) {
+                    const excess = (layer.pct - hi).toFixed(1);
+                    let desc;
+                    if (layer.key === 'base') desc = ru
+                        ? `Выше ориентира на ${excess} п.п. Если база тяжёлая, плотные древесные/амбровые/мускусные материалы могут приглушать старт и сердце, снижать ощущение воздушности. Проверьте, не маскирует ли база более тонкие ноты; высокая доля сама по себе не является ошибкой.`
+                        : `Above the guide by ${excess} percentage points. If the base is dense, woody, ambery or musky materials may mute the opening and heart and reduce airiness. Check for masking; a high base share is not automatically a flaw.`;
+                    else if (layer.key === 'top') desc = ru
+                        ? `Выше ориентира на ${excess} п.п. Старт может доминировать, а переход к сердцу — быть резким или коротким. Проверьте, не теряется ли узнаваемое тело аромата после испарения наиболее летучих материалов.`
+                        : `Above the guide by ${excess} percentage points. The opening may dominate and the transition to the heart may feel abrupt or brief. Check whether the fragrance retains its identity after the most volatile materials fade.`;
+                    else desc = ru
+                        ? `Выше ориентира на ${excess} п.п. Сердце может становиться слишком плотным или затягивать развитие. Проверьте, остаётся ли достаточно контраста между стартом, сердцем и сухим остатком.`
+                        : `Above the guide by ${excess} percentage points. The heart may feel too dense or prolong the development. Check that enough contrast remains between the opening, heart and drydown.`;
+                    findings.push({level:'warning', title:ru ? `${name}: доля выше ориентира` : `${name}: above guide`, desc});
+                }
+            });
+
+            if (findings.length === 0) {
+                findings.push({level:'success', title:ru ? 'Распределение в выбранном диапазоне' : 'Distribution within selected ranges', desc:ru
+                    ? 'Доли верхних, средних и базовых нот находятся в выбранных справочных диапазонах. Это хороший структурный ориентир, но не доказательство идеального звучания: проверьте раскрытие на блоттере и коже.'
+                    : 'Top, heart and base shares fall within the selected reference ranges. This is a useful structural guide, not proof of an ideal scent; test the development on blotter and skin.'});
+            }
+
+            const general = ru
+                ? 'Важно: проценты рассчитаны по массе чистых душистых веществ с учётом разведения сырья, а не по массе растворов. Это количественный баланс назначенных слоёв, а не измерение интенсивности запаха или скорости испарения. Один мощный материал может доминировать даже при малой доле.'
+                : 'Important: percentages use active fragrance-material mass after accounting for stock dilutions, not solution mass. This measures the assigned layer structure—not odor intensity or evaporation speed. A powerful material can dominate even at a small share.';
+            const icon = f => f.level === 'warning' ? 'fa-triangle-exclamation' : f.level === 'success' ? 'fa-circle-check' : 'fa-lightbulb';
+            const tone = f => f.level === 'warning' ? 'border-amber-400/40 bg-amber-50/70' : f.level === 'success' ? 'border-emerald-500/30 bg-emerald-50/60' : 'border-gold-500/20 bg-white/70';
+            box.innerHTML = `<div class="text-xs font-semibold text-gold-800 mb-2">${ru ? 'Рекомендация по балансу' : 'Balance recommendation'}</div>
+                <div class="space-y-2">${findings.map(f => `<div class="rounded-lg border ${tone(f)} p-2"><div class="text-[11px] font-semibold text-stone-800"><i class="fa-solid ${icon(f)} mr-1"></i>${f.title}</div><p class="mt-1 text-[11px] leading-relaxed text-stone-700">${f.desc}</p></div>`).join('')}</div>
+                <p class="mt-2 border-t border-gold-500/15 pt-2 text-[10px] leading-relaxed text-stone-500">${general}</p>
+                <p class="mt-1 text-[10px] leading-relaxed text-stone-500">${ru ? 'Практический шаг: корректируйте формулу небольшими пробными изменениями, сохраняя общий баланс 100%, затем сравнивайте образцы после мацерации. Не увеличивайте базу только ради стойкости и не увеличивайте верх только ради яркого старта.' : 'Practical step: make small trial adjustments while keeping the total at 100%, then compare samples after maturation. Do not increase the base solely for longevity or the top solely for a brighter opening.'}</p>`;
+        }
+
         // Central Calculation Engine
         function calculateAll() {
             const rows = document.querySelectorAll('#ingredients-container > div');
@@ -1410,6 +1483,7 @@
             document.getElementById('top-percentage').innerText = t.pyramidNorm(topPct.toFixed(1), rangeText(standard.top));
             document.getElementById('heart-percentage').innerText = t.pyramidNorm(heartPct.toFixed(1), rangeText(standard.heart));
             document.getElementById('base-percentage').innerText = t.pyramidNorm(basePct.toFixed(1), rangeText(standard.base));
+            updatePyramidBalanceAdvice(topPct, heartPct, basePct, totalPureWeight, standard);
 
             // Dilution & Analysis
             calculateDilution(totalPureWeight, totalGrossWeight);
