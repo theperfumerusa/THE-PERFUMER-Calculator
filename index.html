@@ -1290,12 +1290,16 @@
             const unit = document.getElementById('unit-type').value;
 
             const targetPureAroma = bottleVolume * (concPercent / 100);
-            const carriedSolvent = Math.max(0, grossSolutionMass - pureConcentrateMass);
-            const alcoholToAdd = Math.max(0, bottleVolume - grossSolutionMass);
+            const effectiveConcentrate = grossSolutionMass > 0 ? pureConcentrateMass : targetPureAroma;
+            const carriedSolvent = grossSolutionMass > 0 ? Math.max(0, grossSolutionMass - pureConcentrateMass) : 0;
+            const baseForAlcohol = grossSolutionMass > 0 ? Math.max(grossSolutionMass, targetPureAroma) : targetPureAroma;
+            const alcoholToAdd = Math.max(0, bottleVolume - baseForAlcohol);
 
             const pureAromaUnit = unit === 'g' ? (currentLang === 'ru' ? 'г' : 'g') : (currentLang === 'ru' ? 'мл' : 'ml');
-            document.getElementById('needed-pure-aroma').innerText = `${pureConcentrateMass.toFixed(2)} ${pureAromaUnit}`;
-            document.getElementById('aroma-percent-note').innerText = grossSolutionMass > 0 ? t.aromaNote(((pureConcentrateMass / bottleVolume) * 100).toFixed(1), concPercent) : `(Target: ${concPercent}%)`;
+            document.getElementById('needed-pure-aroma').innerText = `${effectiveConcentrate.toFixed(2)} ${pureAromaUnit}`;
+            document.getElementById('aroma-percent-note').innerText = grossSolutionMass > 0
+                ? t.aromaNote(((pureConcentrateMass / bottleVolume) * 100).toFixed(1), concPercent)
+                : (currentLang === 'ru' ? `Цель: ${targetPureAroma.toFixed(2)} ${pureAromaUnit} (${concPercent}%)` : `Target: ${targetPureAroma.toFixed(2)} ${pureAromaUnit} (${concPercent}%)`);
             
             document.getElementById('carried-solvent').innerText = `${carriedSolvent.toFixed(2)} ${pureAromaUnit}`;
             document.getElementById('needed-alcohol').innerText = `${alcoholToAdd.toFixed(2)} ${pureAromaUnit}`;
@@ -1603,10 +1607,12 @@
         }
 
         function rankLocalReferences(userMasses, totalPure) {
-            return FAMOUS_FRAGRANCES_DATABASE.map(ref => {
+            const ranked = FAMOUS_FRAGRANCES_DATABASE.map(ref => {
                 const r = scoreAgainstReference(userMasses, totalPure, ref);
                 return { ref, ...r };
-            }).filter(x => x.score >= DNA_MIN_SCORE).sort((a, b) => b.score - a.score).slice(0, 5);
+            }).sort((a, b) => b.score - a.score);
+            const strong = ranked.filter(x => x.score >= DNA_MIN_SCORE);
+            return (strong.length ? strong : ranked.slice(0, 3)).slice(0, 5);
         }
 
         // Local DNA matcher: an immediate, explicitly heuristic estimate from the built-in reference set.
